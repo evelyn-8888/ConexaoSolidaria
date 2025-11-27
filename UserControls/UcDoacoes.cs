@@ -71,95 +71,155 @@ namespace ConexaoSolidaria.UserControls
         }
 
         // ADICIONAR
-    
+
         private void BtnAdicionar_Click(object sender, EventArgs e)
         {
-            if (dataGridViewProdutos.SelectedRows.Count == 0) return;
+            try
+            {
+                if (dataGridViewProdutos.SelectedRows.Count == 0)
+                    throw new Exception("Selecione uma linha para adicionar!");
 
-            var row = dataGridViewProdutos.SelectedRows[0];
+                var row = dataGridViewProdutos.SelectedRows[0];
 
-            var conexao = new MySqlConnection(strConexao);
-            conexao.Open();
+                // ❗ Regra de negócio
+                if (string.IsNullOrWhiteSpace(row.Cells["Produto"].Value?.ToString()))
+                    throw new Exception("O produto deve ter um nome!");
 
-            string sql = @"
-        INSERT INTO produto (nome, descricao, validade, quantidade, categoria_id)
-        VALUES (@nome, @desc, @val, @qtd, 1)";
+                if (!int.TryParse(row.Cells["Quantidade"].Value?.ToString(), out int quantidade))
+                    throw new Exception("Quantidade inválida! Digite apenas números.");
 
-            var cmd = new MySqlCommand(sql, conexao);
-            cmd.Parameters.AddWithValue("@nome", row.Cells["Produto"].Value);
-            cmd.Parameters.AddWithValue("@desc", row.Cells["Descricao"].Value);
-            cmd.Parameters.AddWithValue("@val", row.Cells["Validade"].Value);
-            cmd.Parameters.AddWithValue("@qtd", row.Cells["Quantidade"].Value);
+                if (quantidade < 0)
+                    throw new Exception("A quantidade não pode ser negativa!");
 
-            cmd.ExecuteNonQuery();
-            conexao.Close();
+                using (var conexao = new MySqlConnection(strConexao))
+                {
+                    conexao.Open();
 
-            CarregarProdutos(); // Recarrega com o ID gerado
+                    string sql = @"
+                INSERT INTO produto (nome, descricao, validade, quantidade, categoria_id)
+                VALUES (@nome, @desc, @val, @qtd, 1)";
+
+                    var cmd = new MySqlCommand(sql, conexao);
+                    cmd.Parameters.AddWithValue("@nome", row.Cells["Produto"].Value);
+                    cmd.Parameters.AddWithValue("@desc", row.Cells["Descricao"].Value);
+                    cmd.Parameters.AddWithValue("@val", row.Cells["Validade"].Value);
+                    cmd.Parameters.AddWithValue("@qtd", quantidade);
+
+                    cmd.ExecuteNonQuery();
+                }
+
+                CarregarProdutos();
+            }
+            catch (FormatException)
+            {
+                MessageBox.Show("Erro ao converter campo numérico!", "Erro");
+            }
+            catch (MySqlException ex)
+            {
+                MessageBox.Show("Erro no banco: " + ex.Message);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Erro: " + ex.Message);
+            }
         }
 
 
         // EDITAR (salva TODAS as linhas)
-      
+        // ====================================================
+        // ================== MÉTODO EDITAR ===================
+        // ====================================================
         private void BtnEditar_Click(object sender, EventArgs e)
         {
-            if (dataGridViewProdutos.SelectedRows.Count == 0) return;
 
-            var row = dataGridViewProdutos.SelectedRows[0];
+            try
+            {
 
-            if (row.Cells["ID"].Value == null || row.Cells["ID"].Value.ToString() == "")
-                return; // Não edita linhas sem ID
+                if (dataGridViewProdutos.SelectedRows.Count == 0)
+                    throw new Exception("Selecione um produto para editar!");
+                var row = dataGridViewProdutos.SelectedRows[0];
 
-            var conexao = new MySqlConnection(strConexao);
-            conexao.Open();
+                if (string.IsNullOrWhiteSpace(row.Cells["Produto"].Value?.ToString()))
+                    throw new Exception("O nome não pode estar vazio!");
 
-            string sql =
-                "UPDATE produto SET nome=@nome, descricao=@desc, validade=@val, quantidade=@qtd WHERE id=@id";
+                if (!int.TryParse(row.Cells["Quantidade"].Value?.ToString(), out int qtd))
+                    throw new Exception("Quantidade inválida!");
 
-            var cmd = new MySqlCommand(sql, conexao);
+                using (var conexao = new MySqlConnection(strConexao))
+                {
+                    conexao.Open();
 
-            cmd.Parameters.AddWithValue("@id", row.Cells["ID"].Value);
-            cmd.Parameters.AddWithValue("@nome", row.Cells["Produto"].Value);
-            cmd.Parameters.AddWithValue("@desc", row.Cells["Descricao"].Value);
-            cmd.Parameters.AddWithValue("@val", row.Cells["Validade"].Value);
-            cmd.Parameters.AddWithValue("@qtd", row.Cells["Quantidade"].Value);
+                    string sql = @"
+                UPDATE produto 
+                SET nome=@nome, descricao=@desc, validade=@val, quantidade=@qtd 
+                WHERE id=@id";
 
-            cmd.ExecuteNonQuery();
-            conexao.Close();
+                    var cmd = new MySqlCommand(sql, conexao);
 
-            CarregarProdutos();
+                    cmd.Parameters.AddWithValue("@id", row.Cells["ID"].Value);
+                    cmd.Parameters.AddWithValue("@nome", row.Cells["Produto"].Value);
+                    cmd.Parameters.AddWithValue("@desc", row.Cells["Descricao"].Value);
+                    cmd.Parameters.AddWithValue("@val", row.Cells["Validade"].Value);
+                    cmd.Parameters.AddWithValue("@qtd", qtd);
+
+                    cmd.ExecuteNonQuery();
+                }
+
+                CarregarProdutos();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Erro ao editar: " + ex.Message);
+            }
         }
 
-        
+
+
+
         // EXCLUIR
-      
+
         private void btnExcluir_Click(object sender, EventArgs e)
         {
+
+            try
+            {
                 if (dataGridViewProdutos.SelectedRows.Count == 0)
-                return;
+                    throw new Exception("Selecione um produto para excluir!");
 
-            var idCell = dataGridViewProdutos.SelectedRows[0].Cells["ID"].Value;
+                var idCell = dataGridViewProdutos.SelectedRows[0].Cells["ID"].Value;
 
-            if (idCell == null || idCell == DBNull.Value) return;
+                if (idCell == null || idCell == DBNull.Value)
+                    throw new Exception("Produto inválido!");
 
-            int id = Convert.ToInt32(idCell);
+                int id = Convert.ToInt32(idCell);
 
-            var conexao = new MySqlConnection(strConexao);
-            conexao.Open();
+                using (var conexao = new MySqlConnection(strConexao))
+                {
+                    conexao.Open();
 
-            // 1️⃣ APAGAR MOVIMENTAÇÕES PRIMEIRO
-            string sqlMov = "DELETE FROM movimentacao_estoque WHERE produto_id=@id";
-            var cmdMov = new MySqlCommand(sqlMov, conexao);
-            cmdMov.Parameters.AddWithValue("@id", id);
-            cmdMov.ExecuteNonQuery();
+                    // apagar movimentações
+                    var cmdMov = new MySqlCommand(
+                        "DELETE FROM movimentacao_estoque WHERE produto_id=@id", conexao);
+                    cmdMov.Parameters.AddWithValue("@id", id);
+                    cmdMov.ExecuteNonQuery();
 
-            // 2️⃣ AGORA APAGAR O PRODUTO
-            string sqlProd = "DELETE FROM produto WHERE id=@id";
-            var cmdProd = new MySqlCommand(sqlProd, conexao);
-            cmdProd.Parameters.AddWithValue("@id", id);
-            cmdProd.ExecuteNonQuery();
+                    // apagar produto
+                    var cmdProd = new MySqlCommand(
+                        "DELETE FROM produto WHERE id=@id", conexao);
+                    cmdProd.Parameters.AddWithValue("@id", id);
+                    cmdProd.ExecuteNonQuery();
+                }
 
-            conexao.Close();
-            CarregarProdutos();
+                CarregarProdutos();
+            }
+            catch (MySqlException ex)
+            {
+                MessageBox.Show("Erro no banco: " + ex.Message);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Erro ao excluir: " + ex.Message);
+            }
         }
 
         private void btnAdicionar_Click_1(object sender, EventArgs e)

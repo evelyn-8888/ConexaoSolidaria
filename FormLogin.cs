@@ -29,6 +29,7 @@ namespace Conexao_Solidaria
             cadastro.Show();
             this.Hide();
         }
+        
 
         private void bntEntrarLogin_Click_2(object sender, EventArgs e)
         {
